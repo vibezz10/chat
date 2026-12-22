@@ -208,22 +208,64 @@ async def chat(payload: ChatRequest, request: Request):
 HTML = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mint AI</title>
 <style>
-:root{color-scheme:dark;--bg:#080914;--panel:rgba(17,20,39,.82);--line:rgba(159,151,255,.18);--muted:#969bb4;--accent:#9b8cff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f4ff;font:15px Inter,system-ui,Arial;min-height:100vh;overflow-x:hidden}
-#stars{position:fixed;inset:0;z-index:-3;background:radial-gradient(ellipse at 50% 0%,#25205b 0%,transparent 48%),radial-gradient(ellipse at 90% 80%,#24143c 0%,transparent 35%),#080914}
-.aurora{position:fixed;width:55vw;height:55vw;filter:blur(85px);opacity:.23;border-radius:50%;z-index:-2;pointer-events:none;animation:float 18s ease-in-out infinite alternate;background:conic-gradient(from 90deg,#7164ff,#e16dff,#2aa9c9,#7164ff);top:-22vw;left:30vw}
-@keyframes float{to{transform:translate3d(12vw,24vh,0) rotate(120deg) scale(1.25)}}@keyframes bob{50%{transform:translateY(-13px) rotateY(18deg) rotateX(-10deg)}}@keyframes pulse{50%{box-shadow:0 0 65px #8c70ff99,0 0 120px #8c70ff33}}
-.layout{display:flex;min-height:100vh}.side{width:280px;background:rgba(9,10,24,.82);backdrop-filter:blur(22px);border-right:1px solid var(--line);padding:20px 16px;display:flex;flex-direction:column;gap:15px;z-index:2}
-.brand{font-size:20px;font-weight:800;letter-spacing:-.6px;padding:5px 8px}.brand span{background:linear-gradient(90deg,#b9aaff,#73d9ed);background-clip:text;color:transparent}
-.new,.authbtn,.history button{border:1px solid var(--line);background:rgba(255,255,255,.045);color:white;padding:11px 13px;border-radius:12px;cursor:pointer;text-align:left;transition:.2s}.new:hover,.authbtn:hover,.history button:hover{background:#8270ff25;transform:translateY(-2px)}
-.section{font-size:11px;color:#858ba8;text-transform:uppercase;letter-spacing:1.5px;padding:8px 9px 0}.history{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:48vh}.history button{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:9px 11px}.history button.active{border-color:#9584ff88;background:#8c7aff20}
-.account{margin-top:auto;border-top:1px solid var(--line);padding-top:14px}.profile{font-size:13px;color:#d9d6ef;margin:8px 4px}.authbtn{width:100%;text-align:center;margin-top:7px}.muted{color:var(--muted);font-size:12px}
-.main{flex:1;display:flex;flex-direction:column;min-width:0}.top{height:64px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 28px;color:#d9d7ef;backdrop-filter:blur(15px)}.top small{margin-left:auto;color:#9298b5}
-.chat{width:min(850px,100%);margin:0 auto;padding:30px 24px 150px;flex:1}.welcome{text-align:center;margin:11vh auto 38px}.orb{width:82px;height:82px;border-radius:27px;background:linear-gradient(145deg,#b7a5ff,#6752d8 55%,#3cb9d0);display:grid;place-items:center;margin:0 auto 25px;font-size:35px;transform-style:preserve-3d;animation:bob 6s ease-in-out infinite,pulse 4s ease-in-out infinite;box-shadow:0 20px 60px #806bff66}.welcome h1{font-size:clamp(27px,4vw,39px);letter-spacing:-1.5px;margin:0 0 10px}.welcome p{color:var(--muted)}
-.msg{display:flex;gap:14px;margin:25px 0;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;animation:appear .3s ease}.avatar{width:32px;height:32px;flex:0 0 32px;border-radius:11px;background:#292c47;display:grid;place-items:center}.assistant .avatar{background:linear-gradient(140deg,#806eff,#43b5cf)}@keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.content{padding-top:2px;max-width:100%}.composer-wrap{position:fixed;bottom:0;left:280px;right:0;padding:24px;background:linear-gradient(transparent,#080914 30%)}.composer{width:min(800px,100%);margin:auto;border:1px solid #7770b955;background:rgba(22,23,47,.88);backdrop-filter:blur(22px);border-radius:18px;padding:12px;display:flex;gap:10px;align-items:end;box-shadow:0 18px 70px #0008,0 0 35px #7867ff12}.composer textarea{resize:none;flex:1;background:transparent;border:0;outline:0;color:white;font:inherit;line-height:1.5;max-height:180px;padding:7px}.send{width:42px;height:42px;border:0;border-radius:13px;background:linear-gradient(135deg,#a38fff,#6555dc);color:white;font-size:20px;cursor:pointer}.send:disabled{opacity:.45}.disclaimer{text-align:center;color:#747a98;font-size:11px;margin:10px auto 0}
-.modal{position:fixed;inset:0;background:#050611bb;backdrop-filter:blur(12px);display:none;place-items:center;z-index:10;padding:18px}.modal.show{display:grid}.dialog{width:min(420px,100%);background:#15162c;border:1px solid #8174cf55;border-radius:22px;padding:25px;box-shadow:0 25px 100px #000b}.dialog h2{margin:0 0 6px}.dialog input{width:100%;margin-top:12px;background:#0c0e20;border:1px solid #343653;border-radius:11px;padding:13px;color:white;outline:none}.dialog button{width:100%;margin-top:12px}.primary{background:linear-gradient(120deg,#8976ff,#5b50c9);border:0;color:white;text-align:center}.google{background:#fff;color:#222;text-align:center;border:0}.close{float:right;background:none;border:0;color:#bbb;width:auto!important;margin:0!important;padding:0!important}
-@media(max-width:720px){.side{width:74px;padding:15px 8px}.brand{font-size:0}.brand:first-letter{font-size:20px}.new{font-size:0;text-align:center;padding:12px}.new:after{content:'+';font-size:20px}.section,.history,.account .profile,.account .muted{display:none}.account{padding-top:8px}.authbtn{font-size:0;padding:10px}.authbtn:after{content:'Sign in';font-size:11px}.composer-wrap{left:74px;padding:12px}.top{padding:0 15px}.chat{padding:22px 14px 135px}}
+:root{color-scheme:dark;--bg:#050b09;--panel:rgba(11,23,18,.82);--line:rgba(100,230,164,.17);--muted:#91a99b;--accent:#63e6a3;--mint:#a8ffd0;--emerald:#12a86b}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:#effff5;font:15px Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial;min-height:100vh;overflow-x:hidden}
+#stars{position:fixed;inset:0;z-index:-3;background:radial-gradient(ellipse at 15% 8%,rgba(12,112,70,.25),transparent 42%),radial-gradient(ellipse at 88% 82%,rgba(5,82,55,.23),transparent 38%),linear-gradient(145deg,#050b09,#07130e 52%,#040907)}
+#stars:before{content:"";position:absolute;inset:0;opacity:.19;background-image:linear-gradient(rgba(119,255,179,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(119,255,179,.07) 1px,transparent 1px);background-size:54px 54px;mask-image:linear-gradient(to bottom,black,transparent 90%)}
+.aurora{position:fixed;width:58vw;height:58vw;filter:blur(100px);opacity:.2;border-radius:50%;z-index:-2;pointer-events:none;animation:float 19s ease-in-out infinite alternate;background:conic-gradient(from 90deg,#0b9c64,#7affb5,#075e43,#19b979);top:-25vw;left:28vw}
+@keyframes float{to{transform:translate3d(12vw,22vh,0) rotate(125deg) scale(1.2)}}
+@keyframes bob{0%,100%{transform:translateY(0) rotateY(-8deg) rotateX(5deg)}50%{transform:translateY(-13px) rotateY(12deg) rotateX(-8deg)}}
+@keyframes pulse{50%{box-shadow:0 0 55px #36e99555,0 0 110px #12a86b22}}
+@keyframes appear{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.layout{display:flex;min-height:100vh}
+.side{width:282px;background:rgba(4,13,9,.82);backdrop-filter:blur(26px);border-right:1px solid var(--line);padding:22px 17px;display:flex;flex-direction:column;gap:16px;z-index:2;box-shadow:12px 0 50px #0002}
+.brand{font-size:21px;font-weight:850;letter-spacing:-.8px;padding:6px 9px;color:#dfffee}
+.brand span{background:linear-gradient(100deg,#d2ffe4,#53e99d 55%,#13a86b);background-clip:text;-webkit-background-clip:text;color:transparent}
+.new,.authbtn,.history button{border:1px solid var(--line);background:rgba(143,255,190,.045);color:#eafff1;padding:12px 14px;border-radius:13px;cursor:pointer;text-align:left;transition:transform .22s,border-color .22s,background .22s,box-shadow .22s}
+.new{background:linear-gradient(115deg,rgba(26,153,94,.2),rgba(30,89,61,.13));border-color:#4cce8a55}
+.new:hover,.authbtn:hover,.history button:hover{background:rgba(64,221,139,.13);border-color:#63e6a388;transform:translateY(-2px);box-shadow:0 8px 24px #12a86b18}
+.section{font-size:10px;color:#779888;text-transform:uppercase;letter-spacing:1.8px;padding:9px 9px 0;font-weight:700}
+.history{display:flex;flex-direction:column;gap:7px;overflow:auto;max-height:48vh}
+.history button{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 12px;color:#b9d4c5}
+.history button.active{border-color:#63e6a388;background:#123b29;color:#eafff1;box-shadow:inset 3px 0 #54e69a}
+.account{margin-top:auto;border-top:1px solid var(--line);padding-top:15px}
+.profile{font-size:13px;color:#d2e9dc;margin:8px 4px;overflow-wrap:anywhere}
+.authbtn{width:100%;text-align:center;margin-top:7px}
+.muted{color:var(--muted);font-size:12px;line-height:1.6}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 30px;color:#dfffee;backdrop-filter:blur(18px);background:rgba(5,14,9,.35);font-weight:650;letter-spacing:.1px}
+.top small{margin-left:auto;color:#789b87;font-size:11px;font-weight:500}
+.chat{width:min(880px,100%);margin:0 auto;padding:32px 26px 155px;flex:1}
+.welcome{text-align:center;margin:10vh auto 42px}
+.orb{width:94px;height:94px;border-radius:30px;background:radial-gradient(circle at 28% 22%,#e2ffed 0,#9afac0 15%,#32d987 43%,#087c4e 75%,#03432c 100%);display:grid;place-items:center;margin:0 auto 27px;font-size:39px;color:#063b27;text-shadow:0 2px 12px #e8fff2aa;transform-style:preserve-3d;animation:bob 6s ease-in-out infinite,pulse 4s ease-in-out infinite;box-shadow:0 22px 65px #0bbd7044,inset 0 2px 8px #effff0aa,inset 0 -12px 22px #003c28}
+.welcome h1{font-size:clamp(29px,4.4vw,43px);letter-spacing:-1.8px;margin:0 0 11px;background:linear-gradient(100deg,#f1fff6,#a5f8c5 52%,#55d995);background-clip:text;-webkit-background-clip:text;color:transparent}
+.welcome p{color:#91ad9c;font-size:14px}
+.msg{display:flex;gap:14px;margin:25px 0;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;animation:appear .3s ease}
+.avatar{width:34px;height:34px;flex:0 0 34px;border-radius:12px;background:#172b21;border:1px solid #6ed99a35;display:grid;place-items:center;color:#d9ffea;font-size:12px}
+.assistant .avatar{background:linear-gradient(145deg,#a8ffd0,#20bd78 65%,#08784c);color:#063b27;border:0;box-shadow:0 5px 20px #20bd7830}
+.content{padding:3px 0;max-width:100%;color:#e4f5ea}
+.composer-wrap{position:fixed;bottom:0;left:282px;right:0;padding:26px;background:linear-gradient(transparent,rgba(4,11,7,.96) 35%)}
+.composer{width:min(820px,100%);margin:auto;border:1px solid #54d99055;background:rgba(10,25,17,.9);backdrop-filter:blur(25px);border-radius:20px;padding:12px;display:flex;gap:11px;align-items:end;box-shadow:0 18px 70px #0009,0 0 35px #16c87812;transition:border-color .2s,box-shadow .2s}
+.composer:focus-within{border-color:#68e9a0aa;box-shadow:0 18px 70px #0009,0 0 0 3px #32d98713,0 0 40px #16c87820}
+.composer textarea{resize:none;flex:1;background:transparent;border:0;outline:0;color:#f2fff6;font:inherit;line-height:1.6;max-height:180px;padding:8px}
+.composer textarea::placeholder{color:#789888}
+.send{width:44px;height:44px;border:0;border-radius:14px;background:linear-gradient(140deg,#b5ffd0,#36d989 55%,#0a995e);color:#063b27;font-size:22px;font-weight:800;cursor:pointer;box-shadow:0 5px 18px #12b96c40;transition:transform .2s,filter .2s}
+.send:hover{transform:translateY(-2px) scale(1.03);filter:brightness(1.08)}
+.send:disabled{opacity:.45;cursor:wait}
+.disclaimer{text-align:center;color:#678473;font-size:10px;margin:11px auto 0;letter-spacing:.2px}
+.modal{position:fixed;inset:0;background:#020906c9;backdrop-filter:blur(14px);display:none;place-items:center;z-index:10;padding:18px}
+.modal.show{display:grid}
+.dialog{width:min(420px,100%);background:linear-gradient(145deg,rgba(16,38,26,.98),rgba(7,20,13,.98));border:1px solid #64df9855;border-radius:24px;padding:27px;box-shadow:0 25px 100px #000d,0 0 50px #12a86b17}
+.dialog h2{margin:0 0 6px;color:#eafff1;letter-spacing:-.5px}
+.dialog input{width:100%;margin-top:12px;background:#07130c;border:1px solid #315b42;border-radius:12px;padding:14px;color:white;outline:none;transition:border-color .2s,box-shadow .2s}
+.dialog input:focus{border-color:#63e6a3;box-shadow:0 0 0 3px #32d98718}
+.dialog button{width:100%;margin-top:12px}
+.primary{background:linear-gradient(110deg,#a8ffd0,#38d98b 55%,#0b9d60);border:0;color:#063b27;text-align:center;font-weight:750}
+.close{float:right;background:none;border:0;color:#9bb8a6;width:auto!important;margin:0!important;padding:0!important;cursor:pointer}
+@media(max-width:720px){.side{width:76px;padding:15px 8px}.brand{font-size:0}.brand:first-letter{font-size:21px}.new{font-size:0;text-align:center;padding:12px}.new:after{content:'+';font-size:20px}.section,.history,.account .profile,.account .muted{display:none}.account{padding-top:8px}.authbtn{font-size:0;padding:10px}.authbtn:after{content:'Account';font-size:11px}.composer-wrap{left:76px;padding:12px}.top{padding:0 15px}.chat{padding:22px 14px 135px}.top small{font-size:9px}.welcome{margin-top:9vh}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 </style></head><body><div id="stars"></div><div class="aurora"></div><div class="layout"><aside class="side"><div class="brand">✦ <span>Mint AI</span></div><button class="new" id="new">＋ &nbsp; New chat</button><div class="section">Your conversations</div><div class="history" id="history"></div><div class="account"><div class="profile" id="profile">Not signed in</div><button class="authbtn" id="accountBtn">Sign in / Create account</button><div class="muted" style="margin:9px 4px">Your chats sync to your account.</div></div></aside><main class="main"><header class="top">✦ &nbsp; Mint AI <small>Secure personal workspace · Groq</small></header><section class="chat" id="chat"><div class="welcome" id="welcome"><div class="orb">✦</div><h1>What can I help with?</h1><p>Your ideas, amplified.</p></div></section></main></div><div class="composer-wrap"><form class="composer" id="form"><textarea id="prompt" rows="1" placeholder="Sign in to start chatting..." required></textarea><button class="send" id="send" aria-label="Send">↑</button></form><div class="disclaimer">AI can make mistakes. Verify important information.</div></div>
 <div class="modal" id="modal"><div class="dialog"><button class="close" id="close">✕</button><h2 id="modalTitle">Welcome back</h2><p class="muted">Sign in to save and sync your conversations.</p><div class="muted" style="margin:14px 0 4px">Use your email and password</div><form id="authForm"><input id="name" placeholder="Your name (for sign up)" maxlength="80"><input id="email" type="email" placeholder="Email address" required><input id="password" type="password" placeholder="Password (at least 8 characters)" minlength="8" required><button class="authbtn primary" id="authSubmit">Sign in</button></form><button class="authbtn" id="toggleMode">Create a new account</button><p class="muted" id="authError"></p></div></div>
 <script>
