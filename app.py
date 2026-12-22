@@ -1,11 +1,10 @@
 import os, uuid, hmac, hashlib, secrets, time
 from contextlib import closing
-from urllib.parse import urlencode
 
 import httpx
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse
 from starlette.middleware.sessions import SessionMiddleware
 from pydantic import BaseModel, Field
 
@@ -13,9 +12,6 @@ DATABASE_URL = os.environ["DATABASE_URL"]
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 APP_SECRET = os.environ["APP_SECRET"]
-GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
-GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
-APP_BASE_URL = os.getenv("APP_BASE_URL", "").rstrip("/")
 
 app = FastAPI(title="Mint AI")
 app.add_middleware(SessionMiddleware, secret_key=APP_SECRET, same_site="lax", https_only=True, max_age=60*60*24*14)
@@ -128,48 +124,6 @@ def logout(request: Request):
     request.session.clear()
     return {"ok":True}
 
-@app.get("/auth/google")
-def google_login(request: Request):
-    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET or not APP_BASE_URL:
-        raise HTTPException(503, "Google sign-in is not configured yet. Add Google OAuth credentials in Render.")
-    state = secrets.token_urlsafe(24)
-    request.session["oauth_state"] = state
-    params = {"client_id":GOOGLE_CLIENT_ID,"redirect_uri":APP_BASE_URL+"/auth/google/callback","response_type":"code","scope":"openid email profile","state":state,"prompt":"select_account"}
-    return RedirectResponse("https://accounts.google.com/o/oauth2/v2/auth?"+urlencode(params))
-
-@app.get("/auth/google/callback")
-async def google_callback(request: Request, code: str = "", state: str = "", error: str = ""):
-    if error or not code or not state or not hmac.compare_digest(state, request.session.pop("oauth_state","")):
-        raise HTTPException(400, "Google sign-in was cancelled or could not be verified.")
-    redirect_uri = APP_BASE_URL+"/auth/google/callback"
-    async with httpx.AsyncClient(timeout=20) as client:
-        token_res = await client.post("https://oauth2.googleapis.com/token", data={"code":code,"client_id":GOOGLE_CLIENT_ID,"client_secret":GOOGLE_CLIENT_SECRET,"redirect_uri":redirect_uri,"grant_type":"authorization_code"})
-        if token_res.is_error:
-            raise HTTPException(400, "Google could not complete sign-in. Check OAuth settings.")
-        access_token = token_res.json().get("access_token")
-        profile_res = await client.get("https://www.googleapis.com/oauth2/v2/userinfo", headers={"Authorization":"Bearer "+access_token})
-        if profile_res.is_error:
-            raise HTTPException(400, "Could not read your Google account.")
-        profile = profile_res.json()
-    email = (profile.get("email") or "").lower()
-    if not email or not profile.get("verified_email"):
-        raise HTTPException(400, "Google account email is not verified.")
-    google_sub = profile.get("id")
-    with closing(db()) as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT id FROM users WHERE google_sub=%s OR email=%s", (google_sub,email))
-            row = cur.fetchone()
-            if row:
-                user_id = row[0]
-                cur.execute("UPDATE users SET google_sub=%s,name=%s WHERE id=%s", (google_sub,profile.get("name") or email.split("@")[0],user_id))
-            else:
-                user_id = uuid.uuid4()
-                cur.execute("INSERT INTO users(id,email,name,google_sub) VALUES(%s,%s,%s,%s)", (user_id,email,profile.get("name") or email.split("@")[0],google_sub))
-        conn.commit()
-    request.session.clear()
-    request.session["user_id"] = str(user_id)
-    return RedirectResponse("/")
-
 @app.get("/api/conversations")
 def conversations(request: Request):
     user = current_user(request)
@@ -271,13 +225,13 @@ HTML = r"""<!doctype html>
 .modal{position:fixed;inset:0;background:#050611bb;backdrop-filter:blur(12px);display:none;place-items:center;z-index:10;padding:18px}.modal.show{display:grid}.dialog{width:min(420px,100%);background:#15162c;border:1px solid #8174cf55;border-radius:22px;padding:25px;box-shadow:0 25px 100px #000b}.dialog h2{margin:0 0 6px}.dialog input{width:100%;margin-top:12px;background:#0c0e20;border:1px solid #343653;border-radius:11px;padding:13px;color:white;outline:none}.dialog button{width:100%;margin-top:12px}.primary{background:linear-gradient(120deg,#8976ff,#5b50c9);border:0;color:white;text-align:center}.google{background:#fff;color:#222;text-align:center;border:0}.close{float:right;background:none;border:0;color:#bbb;width:auto!important;margin:0!important;padding:0!important}
 @media(max-width:720px){.side{width:74px;padding:15px 8px}.brand{font-size:0}.brand:first-letter{font-size:20px}.new{font-size:0;text-align:center;padding:12px}.new:after{content:'+';font-size:20px}.section,.history,.account .profile,.account .muted{display:none}.account{padding-top:8px}.authbtn{font-size:0;padding:10px}.authbtn:after{content:'Sign in';font-size:11px}.composer-wrap{left:74px;padding:12px}.top{padding:0 15px}.chat{padding:22px 14px 135px}}
 </style></head><body><div id="stars"></div><div class="aurora"></div><div class="layout"><aside class="side"><div class="brand">✦ <span>Mint AI</span></div><button class="new" id="new">＋ &nbsp; New chat</button><div class="section">Your conversations</div><div class="history" id="history"></div><div class="account"><div class="profile" id="profile">Not signed in</div><button class="authbtn" id="accountBtn">Sign in / Create account</button><div class="muted" style="margin:9px 4px">Your chats sync to your account.</div></div></aside><main class="main"><header class="top">✦ &nbsp; Mint AI <small>Secure personal workspace · Groq</small></header><section class="chat" id="chat"><div class="welcome" id="welcome"><div class="orb">✦</div><h1>What can I help with?</h1><p>Your ideas, amplified.</p></div></section></main></div><div class="composer-wrap"><form class="composer" id="form"><textarea id="prompt" rows="1" placeholder="Sign in to start chatting..." required></textarea><button class="send" id="send" aria-label="Send">↑</button></form><div class="disclaimer">AI can make mistakes. Verify important information.</div></div>
-<div class="modal" id="modal"><div class="dialog"><button class="close" id="close">✕</button><h2 id="modalTitle">Welcome back</h2><p class="muted">Sign in to save and sync your conversations.</p><button class="authbtn google" id="google">Continue with Google</button><div class="muted" style="text-align:center;margin-top:14px">or use email</div><form id="authForm"><input id="name" placeholder="Your name (for sign up)" maxlength="80"><input id="email" type="email" placeholder="Email address" required><input id="password" type="password" placeholder="Password (at least 8 characters)" minlength="8" required><button class="authbtn primary" id="authSubmit">Sign in</button></form><button class="authbtn" id="toggleMode">Create a new account</button><p class="muted" id="authError"></p></div></div>
+<div class="modal" id="modal"><div class="dialog"><button class="close" id="close">✕</button><h2 id="modalTitle">Welcome back</h2><p class="muted">Sign in to save and sync your conversations.</p><div class="muted" style="margin:14px 0 4px">Use your email and password</div><form id="authForm"><input id="name" placeholder="Your name (for sign up)" maxlength="80"><input id="email" type="email" placeholder="Email address" required><input id="password" type="password" placeholder="Password (at least 8 characters)" minlength="8" required><button class="authbtn primary" id="authSubmit">Sign in</button></form><button class="authbtn" id="toggleMode">Create a new account</button><p class="muted" id="authError"></p></div></div>
 <script>
 const $=id=>document.getElementById(id),chat=$('chat'),form=$('form'),promptBox=$('prompt'),send=$('send');let me=null,conversation=null,mode='login';
 function add(role,text){$('welcome')?.remove();const row=document.createElement('div');row.className='msg '+role;const av=document.createElement('div');av.className='avatar';av.textContent=role==='user'?'You':'✦';const body=document.createElement('div');body.className='content';body.textContent=text;row.append(av,body);chat.append(row);window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});return body}
 function empty(){chat.innerHTML='<div class="welcome" id="welcome"><div class="orb">✦</div><h1>What can I help with?</h1><p>Your ideas, amplified.</p></div>'}
 function showModal(){ $('modal').classList.add('show');$('authError').textContent=''}
-function setUser(user){me=user;$('profile').textContent=user?user.name+' · '+user.email:'Not signed in';$('accountBtn').textContent=user?'Sign out':'Sign in / Create account';promptBox.placeholder=user?'Message Chat AI...':'Sign in to start chatting...';if(user)refreshHistory();else{$('history').innerHTML='';conversation=null;empty()}}
+function setUser(user){me=user;$('profile').textContent=user?user.name+' · '+user.email:'Not signed in';$('accountBtn').textContent=user?'Sign out':'Sign in / Create account';promptBox.placeholder=user?'Message Mint AI...':'Sign in to start chatting...';if(user)refreshHistory();else{$('history').innerHTML='';conversation=null;empty()}}
 async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||'Request failed');return d}
 async function refreshHistory(){try{const d=await api('/api/conversations');$('history').innerHTML='';d.conversations.forEach(c=>{const b=document.createElement('button');b.textContent=c.title;b.className=c.id===conversation?'active':'';b.onclick=()=>openChat(c.id);b.title='Open conversation';$('history').append(b)})}catch(e){console.error(e)}}
 async function openChat(id){conversation=id;empty();try{const d=await api('/api/history/'+id);d.messages.forEach(m=>add(m.role,m.content));refreshHistory()}catch(e){add('assistant','Could not load this conversation: '+e.message)}}
@@ -285,7 +239,6 @@ async function checkMe(){try{const d=await api('/api/auth/me');setUser(d.user)}c
 $('new').onclick=()=>{if(!me){showModal();return}conversation=null;empty();refreshHistory()};
 $('accountBtn').onclick=async()=>{if(me){await api('/api/auth/logout',{method:'POST'});setUser(null)}else showModal()};
 $('close').onclick=()=>$('modal').classList.remove('show');
-$('google').onclick=()=>location.href='/auth/google';
 $('toggleMode').onclick=()=>{mode=mode==='login'?'register':'login';$('modalTitle').textContent=mode==='login'?'Welcome back':'Create your account';$('authSubmit').textContent=mode==='login'?'Sign in':'Create account';$('toggleMode').textContent=mode==='login'?'Create a new account':'I already have an account';$('name').style.display=mode==='login'?'none':'block';$('authError').textContent=''};
 $('authForm').onsubmit=async e=>{e.preventDefault();$('authError').textContent='';try{const d=await api('/api/auth/'+(mode==='login'?'login':'register'),{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value,name:$('name').value||null})});$('modal').classList.remove('show');setUser(d.user)}catch(err){$('authError').textContent=err.message}};
 form.onsubmit=async e=>{e.preventDefault();if(!me){showModal();return}const message=promptBox.value.trim();if(!message)return;add('user',message);promptBox.value='';promptBox.style.height='auto';send.disabled=true;const target=add('assistant','Thinking…');try{const d=await api('/api/chat',{method:'POST',body:JSON.stringify({conversation_id:conversation,message})});conversation=d.conversation_id;target.textContent=d.reply;refreshHistory()}catch(err){target.textContent='Error: '+err.message}finally{send.disabled=false;promptBox.focus()}};
